@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nova AR Tracking - Annotation Tool</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        .header {
+            background: #2c3e50;
+            color: white;
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .container {
+            display: flex;
+            height: calc(100vh - 80px);
+        }
+
+        .sidebar {
+            width: 300px;
+            background: white;
+            border-right: 1px solid #e1e5e9;
+            padding: 1rem;
+            overflow-y: auto;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: white;
+        }
+
+        .video-section {
+            flex: 1;
+            background: #000;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .video-container {
+            position: relative;
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        .video {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .controls {
+            padding: 1rem;
+            background: #f8f9fa;
+            border-top: 1px solid #e1e5e9;
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .form-section {
+            margin-bottom: 2rem;
+        }
+
+        .form-section h3 {
+            margin-bottom: 1rem;
+            color: #2c3e50;
+            font-size: 1.1rem;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: #555;
+        }
+
+        .form-group select,
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+
+        .form-group textarea {
+            height: 80px;
+            resize: vertical;
+        }
+
+        .checkbox-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .checkbox-item input[type="checkbox"] {
+            width: auto;
+        }
+
+        .severity-slider {
+            width: 100%;
+            margin: 0.5rem 0;
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #3498db;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #2980b9;
+        }
+
+        .btn-success {
+            background: #27ae60;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #229954;
+        }
+
+        .btn-danger {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c0392b;
+        }
+
+        .playback-controls {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        .progress-bar {
+            flex: 1;
+            height: 4px;
+            background: #e1e5e9;
+            border-radius: 2px;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #3498db;
+            border-radius: 2px;
+            width: 0%;
+        }
+
+        .time-display {
+            font-family: monospace;
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .pose-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .keypoint {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #3498db;
+            border: 2px solid white;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .keypoint.high-confidence {
+            background: #27ae60;
+        }
+
+        .keypoint.low-confidence {
+            background: #e74c3c;
+        }
+
+        .connection {
+            position: absolute;
+            height: 2px;
+            background: #3498db;
+            transform-origin: left center;
+        }
+
+        .fault-highlight {
+            position: absolute;
+            border: 3px solid #e74c3c;
+            border-radius: 4px;
+            background: rgba(231, 76, 60, 0.1);
+        }
+
+        .session-list {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #e1e5e9;
+            border-radius: 4px;
+        }
+
+        .session-item {
+            padding: 0.75rem;
+            border-bottom: 1px solid #e1e5e9;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .session-item:hover {
+            background: #f8f9fa;
+        }
+
+        .session-item.active {
+            background: #e3f2fd;
+            border-left: 3px solid #3498db;
+        }
+
+        .session-item:last-child {
+            border-bottom: none;
+        }
+
+        .session-meta {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 0.25rem;
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 200px;
+            color: #666;
+        }
+
+        .error {
+            color: #e74c3c;
+            background: #fdf2f2;
+            padding: 1rem;
+            border-radius: 4px;
+            margin: 1rem 0;
+        }
+
+        .success {
+            color: #27ae60;
+            background: #f0f9f0;
+            padding: 1rem;
+            border-radius: 4px;
+            margin: 1rem 0;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                height: auto;
+                max-height: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Nova AR Tracking - Expert Annotation Tool</h1>
+    </div>
+
+    <div class="container">
+        <div class="sidebar">
+            <div class="form-section">
+                <h3>Session Selection</h3>
+                <div class="form-group">
+                    <label>Exercise Type</label>
+                    <select id="exerciseType">
+                        <option value="squat">Squat</option>
+                        <option value="pushup">Push-up</option>
+                        <option value="plank">Plank</option>
+                        <option value="hip_hinge">Hip Hinge</option>
+                        <option value="glute_bridge">Glute Bridge</option>
+                        <option value="dead_bug">Dead Bug</option>
+                        <option value="shoulder_rotation">Shoulder Rotation</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <button class="btn btn-primary" onclick="loadSessions()">Load Sessions</button>
+                </div>
+                <div id="sessionList" class="session-list"></div>
+            </div>
+
+            <div class="form-section">
+                <h3>Rep Annotation</h3>
+                <div class="form-group">
+                    <label>Rep Number</label>
+                    <input type="number" id="repNumber" min="1" value="1">
+                </div>
+                <div class="form-group">
+                    <label>Start Time (seconds)</label>
+                    <input type="number" id="startTime" step="0.1" min="0">
+                </div>
+                <div class="form-group">
+                    <label>End Time (seconds)</label>
+                    <input type="number" id="endTime" step="0.1" min="0">
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3>Fault Detection</h3>
+                <div class="checkbox-group" id="faultTypes">
+                    <!-- Fault types will be populated dynamically -->
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3>Severity Assessment</h3>
+                <div class="form-group">
+                    <label>Overall Severity</label>
+                    <input type="range" id="severitySlider" class="severity-slider" min="1" max="3" step="1" value="2">
+                    <div id="severityLabel">Major</div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3>Notes</h3>
+                <div class="form-group">
+                    <textarea id="annotationNotes" placeholder="Additional observations, corrections made, etc."></textarea>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <button class="btn btn-success" onclick="saveAnnotation()">Save Annotation</button>
+                <button class="btn btn-danger" onclick="clearAnnotation()">Clear</button>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="video-section">
+                <div class="video-container">
+                    <video id="videoPlayer" class="video" controls>
+                        <source src="" type="video/mp4">
+                        Your browser does not support the video tag.
+                    </video>
+                    <canvas id="poseOverlay" class="pose-overlay"></canvas>
+                </div>
+            </div>
+
+            <div class="controls">
+                <div class="playback-controls">
+                    <button class="btn btn-primary" onclick="togglePlayPause()">Play/Pause</button>
+                    <button class="btn btn-primary" onclick="stepBackward()">-1s</button>
+                    <button class="btn btn-primary" onclick="stepForward()">+1s</button>
+                </div>
+                <div class="progress-bar" onclick="seekToPosition(event)">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <div class="time-display" id="timeDisplay">00:00 / 00:00</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let currentSession = null;
+        let currentAnnotation = {
+            repNumber: 1,
+            startTime: 0,
+            endTime: 0,
+            faults: [],
+            severity: 2,
+            notes: ''
+        };
+        let poseData = null;
+
+        // Fault types by exercise
+        const faultTypes = {
+            squat: [
+                'squat_shallow', 'knee_valgus', 'knee_varus', 'back_rounding',
+                'nose_over_toes', 'heel_lift', 'asymmetrical_squat'
+            ],
+            pushup: [
+                'pushup_incomplete', 'back_sagging', 'head_dropping',
+                'hand_position', 'elbow_flare'
+            ],
+            plank: [
+                'plank_sagging', 'plank_rounding', 'head_position', 'hip_height'
+            ],
+            hip_hinge: [
+                'hip_hinge_insufficient', 'back_rounding_hinge',
+                'knee_flexion_excessive', 'hip_shift'
+            ],
+            glute_bridge: [
+                'bridge_incomplete', 'hip_drop', 'knee_collapse'
+            ],
+            dead_bug: [
+                'dead_bug_rib_flare', 'dead_bug_hip_shift', 'dead_bug_incomplete'
+            ],
+            shoulder_rotation: [
+                'shoulder_rotation_incomplete', 'shoulder_compensation', 'shoulder_range'
+            ]
+        };
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeVideoPlayer();
+            populateFaultTypes();
+            setupEventListeners();
+        });
+
+        function initializeVideoPlayer() {
+            const video = document.getElementById('videoPlayer');
+            
+            video.addEventListener('timeupdate', updateProgress);
+            video.addEventListener('loadedmetadata', function() {
+                updateTimeDisplay();
+            });
+            
+            // Update pose overlay when video time changes
+            video.addEventListener('timeupdate', updatePoseOverlay);
+        }
+
+        function setupEventListeners() {
+            // Severity slider
+            const severitySlider = document.getElementById('severitySlider');
+            severitySlider.addEventListener('input', function() {
+                const severity = parseInt(this.value);
+                const severityLabel = document.getElementById('severityLabel');
+                const labels = ['', 'Minor', 'Major', 'Critical'];
+                severityLabel.textContent = labels[severity];
+                currentAnnotation.severity = severity;
+            });
+
+            // Rep number input
+            document.getElementById('repNumber').addEventListener('input', function() {
+                currentAnnotation.repNumber = parseInt(this.value);
+            });
+
+            // Start/end time inputs
+            document.getElementById('startTime').addEventListener('input', function() {
+                currentAnnotation.startTime = parseFloat(this.value);
+            });
+
+            document.getElementById('endTime').addEventListener('input', function() {
+                currentAnnotation.endTime = parseFloat(this.value);
+            });
+
+            // Notes input
+            document.getElementById('annotationNotes').addEventListener('input', function() {
+                currentAnnotation.notes = this.value;
+            });
+        }
+
+        function populateFaultTypes() {
+            const exerciseType = document.getElementById('exerciseType').value;
+            const faultTypesContainer = document.getElementById('faultTypes');
+            
+            faultTypesContainer.innerHTML = '';
+            
+            const faults = faultTypes[exerciseType] || [];
+            faults.forEach(fault => {
+                const checkboxItem = document.createElement('div');
+                checkboxItem.className = 'checkbox-item';
+                checkboxItem.innerHTML = `
+                    <input type="checkbox" id="${fault}" value="${fault}">
+                    <label for="${fault}">${fault.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</label>
+                `;
+                faultTypesContainer.appendChild(checkboxItem);
+                
+                // Add event listener
+                checkboxItem.querySelector('input').addEventListener('change', function() {
+                    updateFaultSelection();
+                });
+            });
+        }
+
+        function updateFaultSelection() {
+            const checkboxes = document.querySelectorAll('#faultTypes input[type="checkbox"]:checked');
+            currentAnnotation.faults = Array.from(checkboxes).map(cb => cb.value);
+        }
+
+        function loadSessions() {
+            const exerciseType = document.getElementById('exerciseType').value;
+            const sessionList = document.getElementById('sessionList');
+            
+            sessionList.innerHTML = '<div class="loading">Loading sessions...</div>';
+            
+            // Mock data - in real implementation, this would fetch from API
+            setTimeout(() => {
+                const mockSessions = [
+                    {
+                        id: 'session_1',
+                        timestamp: '2024-01-15 10:30:00',
+                        duration: 180,
+                        rep_count: 12,
+                        status: 'pending'
+                    },
+                    {
+                        id: 'session_2',
+                        timestamp: '2024-01-15 14:15:00',
+                        duration: 240,
+                        rep_count: 15,
+                        status: 'completed'
+                    }
+                ];
+                
+                sessionList.innerHTML = '';
+                mockSessions.forEach(session => {
+                    const sessionItem = document.createElement('div');
+                    sessionItem.className = 'session-item';
+                    sessionItem.innerHTML = `
+                        <div>Session ${session.id}</div>
+                        <div class="session-meta">
+                            ${session.timestamp} | ${session.duration}s | ${session.rep_count} reps
+                        </div>
+                    `;
+                    sessionItem.addEventListener('click', () => loadSession(session));
+                    sessionList.appendChild(sessionItem);
+                });
+            }, 1000);
+        }
+
+        function loadSession(session) {
+            currentSession = session;
+            
+            // Update active session in UI
+            document.querySelectorAll('.session-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            event.currentTarget.classList.add('active');
+            
+            // Load video (mock implementation)
+            const video = document.getElementById('videoPlayer');
+            video.src = `mock_videos/${session.id}.mp4`;
+            
+            // Load pose data (mock implementation)
+            loadPoseData(session.id);
+        }
+
+        function loadPoseData(sessionId) {
+            // Mock pose data loading
+            setTimeout(() => {
+                poseData = generateMockPoseData();
+                updatePoseOverlay();
+            }, 500);
+        }
+
+        function generateMockPoseData() {
+            // Generate mock pose data for demonstration
+            const keypoints = [
+                { name: 'nose', x: 0.5, y: 0.1, confidence: 0.95 },
+                { name: 'left_shoulder', x: 0.4, y: 0.2, confidence: 0.92 },
+                { name: 'right_shoulder', x: 0.6, y: 0.2, confidence: 0.94 },
+                { name: 'left_elbow', x: 0.35, y: 0.4, confidence: 0.88 },
+                { name: 'right_elbow', x: 0.65, y: 0.4, confidence: 0.91 },
+                { name: 'left_hip', x: 0.45, y: 0.6, confidence: 0.93 },
+                { name: 'right_hip', x: 0.55, y: 0.6, confidence: 0.95 },
+                { name: 'left_knee', x: 0.43, y: 0.8, confidence: 0.89 },
+                { name: 'right_knee', x: 0.57, y: 0.8, confidence: 0.92 },
+                { name: 'left_ankle', x: 0.41, y: 0.95, confidence: 0.87 },
+                { name: 'right_ankle', x: 0.59, y: 0.95, confidence: 0.90 }
+            ];
+            
+            return { keypoints };
+        }
+
+        function updatePoseOverlay() {
+            if (!poseData) return;
+            
+            const canvas = document.getElementById('poseOverlay');
+            const video = document.getElementById('videoPlayer');
+            const ctx = canvas.getContext('2d');
+            
+            // Set canvas size to match video
+            canvas.width = video.clientWidth;
+            canvas.height = video.clientHeight;
+            
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw keypoints
+            poseData.keypoints.forEach(keypoint => {
+                const x = keypoint.x * canvas.width;
+                const y = keypoint.y * canvas.height;
+                
+                ctx.beginPath();
+                ctx.arc(x, y, 4, 0, 2 * Math.PI);
+                
+                // Color based on confidence
+                if (keypoint.confidence > 0.8) {
+                    ctx.fillStyle = '#27ae60'; // Green for high confidence
+                } else if (keypoint.confidence > 0.5) {
+                    ctx.fillStyle = '#f39c12'; // Orange for medium confidence
+                } else {
+                    ctx.fillStyle = '#e74c3c'; // Red for low confidence
+                }
+                
+                ctx.fill();
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            });
+            
+            // Draw connections
+            const connections = [
+                ['left_shoulder', 'right_shoulder'],
+                ['left_shoulder', 'left_elbow'],
+                ['left_elbow', 'left_wrist'],
+                ['right_shoulder', 'right_elbow'],
+                ['right_elbow', 'right_wrist'],
+                ['left_shoulder', 'left_hip'],
+                ['right_shoulder', 'right_hip'],
+                ['left_hip', 'right_hip'],
+                ['left_hip', 'left_knee'],
+                ['left_knee', 'left_ankle'],
+                ['right_hip', 'right_knee'],
+                ['right_knee', 'right_ankle']
+            ];
+            
+            ctx.strokeStyle = '#3498db';
+            ctx.lineWidth = 2;
+            
+            connections.forEach(([start, end]) => {
+                const startKp = poseData.keypoints.find(kp => kp.name === start);
+                const endKp = poseData.keypoints.find(kp => kp.name === end);
+                
+                if (startKp && endKp && startKp.confidence > 0.3 && endKp.confidence > 0.3) {
+                    ctx.beginPath();
+                    ctx.moveTo(startKp.x * canvas.width, startKp.y * canvas.height);
+                    ctx.lineTo(endKp.x * canvas.width, endKp.y * canvas.height);
+                    ctx.stroke();
+                }
+            });
+        }
+
+        function togglePlayPause() {
+            const video = document.getElementById('videoPlayer');
+            if (video.paused) {
+                video.play();
+            } else {
+                video.pause();
+            }
+        }
+
+        function stepBackward() {
+            const video = document.getElementById('videoPlayer');
+            video.currentTime = Math.max(0, video.currentTime - 1);
+        }
+
+        function stepForward() {
+            const video = document.getElementById('videoPlayer');
+            video.currentTime = Math.min(video.duration, video.currentTime + 1);
+        }
+
+        function seekToPosition(event) {
+            const video = document.getElementById('videoPlayer');
+            const progressBar = event.currentTarget;
+            const rect = progressBar.getBoundingClientRect();
+            const clickX = event.clientX - rect.left;
+            const percentage = clickX / rect.width;
+            video.currentTime = percentage * video.duration;
+        }
+
+        function updateProgress() {
+            const video = document.getElementById('videoPlayer');
+            const progressFill = document.getElementById('progressFill');
+            
+            if (video.duration) {
+                const percentage = (video.currentTime / video.duration) * 100;
+                progressFill.style.width = percentage + '%';
+            }
+            
+            updateTimeDisplay();
+        }
+
+        function updateTimeDisplay() {
+            const video = document.getElementById('videoPlayer');
+            const timeDisplay = document.getElementById('timeDisplay');
+            
+            const formatTime = (seconds) => {
+                const mins = Math.floor(seconds / 60);
+                const secs = Math.floor(seconds % 60);
+                return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            };
+            
+            const current = formatTime(video.currentTime || 0);
+            const total = formatTime(video.duration || 0);
+            timeDisplay.textContent = `${current} / ${total}`;
+        }
+
+        function saveAnnotation() {
+            if (!currentSession) {
+                alert('Please select a session first');
+                return;
+            }
+            
+            // Update fault selection
+            updateFaultSelection();
+            
+            // Validate annotation
+            if (currentAnnotation.startTime >= currentAnnotation.endTime) {
+                alert('End time must be greater than start time');
+                return;
+            }
+            
+            // Save annotation (mock implementation)
+            console.log('Saving annotation:', {
+                sessionId: currentSession.id,
+                annotation: currentAnnotation
+            });
+            
+            // Show success message
+            showMessage('Annotation saved successfully!', 'success');
+            
+            // Clear form
+            clearAnnotation();
+        }
+
+        function clearAnnotation() {
+            currentAnnotation = {
+                repNumber: 1,
+                startTime: 0,
+                endTime: 0,
+                faults: [],
+                severity: 2,
+                notes: ''
+            };
+            
+            // Reset form
+            document.getElementById('repNumber').value = 1;
+            document.getElementById('startTime').value = '';
+            document.getElementById('endTime').value = '';
+            document.getElementById('severitySlider').value = 2;
+            document.getElementById('severityLabel').textContent = 'Major';
+            document.getElementById('annotationNotes').value = '';
+            
+            // Clear checkboxes
+            document.querySelectorAll('#faultTypes input[type="checkbox"]').forEach(cb => {
+                cb.checked = false;
+            });
+        }
+
+        function showMessage(message, type) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = type;
+            messageDiv.textContent = message;
+            
+            const sidebar = document.querySelector('.sidebar');
+            sidebar.insertBefore(messageDiv, sidebar.firstChild);
+            
+            setTimeout(() => {
+                messageDiv.remove();
+            }, 3000);
+        }
+
+        // Update fault types when exercise type changes
+        document.getElementById('exerciseType').addEventListener('change', populateFaultTypes);
+    </script>
+</body>
+</html>
